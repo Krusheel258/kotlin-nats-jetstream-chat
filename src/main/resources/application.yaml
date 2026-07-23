@@ -1,0 +1,107 @@
+spring:
+  application:
+    name: realtimeapp
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:appdb}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 20000
+      idle-timeout: 300000
+      max-lifetime: 1200000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc.batch_size: 20
+        order_inserts: true
+        order_updates: true
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+server:
+  port: ${SERVER_PORT:8080}
+  servlet.context-path: /api
+  shutdown: graceful
+
+spring.lifecycle.timeout-per-shutdown-phase: 30s
+
+management:
+  endpoints:
+    web.exposure.include: health,info,metrics,prometheus
+  endpoint:
+    health.show-details: when-authorized
+  metrics:
+    export.prometheus.enabled: true
+    distribution.percentiles-histogram.http.server.requests: true
+  health:
+    probes.enabled: true
+
+logging:
+  level:
+    root: INFO
+    com.example.realtimeapp: DEBUG
+  file.name: logs/application.log
+
+app:
+  nats:
+    url: ${APP_NATS_URL:nats://localhost:4222,nats://localhost:4223,nats://localhost:4224}
+    connection-name: realtimeapp-${HOSTNAME:local}
+    reconnect-wait-ms: 1000
+    max-reconnects: -1
+    stream-replicas: 3
+    subject-prefix: realtime
+    stream:
+      post: post_stream
+      chat: chat_stream
+      comment: comment_stream
+    consumer:
+      chat:
+        name: chat_consumer
+        ackWaitSeconds: 30
+        maxDeliveryAttempts: 10
+        inactiveThresholdMinutes: 5
+        idleHeartbeatSeconds: 5
+      post:
+        name: post_consumer
+        ackWaitSeconds: 60
+        maxDeliveryAttempts: 10
+        inactiveThresholdMinutes: 5
+        idleHeartbeatSeconds: 5
+      comment:
+        name: comment_consumer
+        ackWaitSeconds: 45
+        maxDeliveryAttempts: 10
+        inactiveThresholdMinutes: 5
+        idleHeartbeatSeconds: 5
+
+  redis:
+    host: ${APP_REDIS_HOST:localhost}
+    port: ${APP_REDIS_PORT:6379}
+    password: ${APP_REDIS_PASSWORD:}
+    username: ${APP_REDIS_USERNAME:default}
+    timeout: 3000
+    prefix: realtime
+    sessionTTLSeconds: 120
+    subscriptionTTLSeconds: 120
+    heartbeatTTLSeconds: 60
+
+  jwt:
+    secret: ${APP_JWT_SECRET}
+  websocket:
+    allowed-origins: ${WS_ALLOWED_ORIGINS:http://localhost:3000}
+    max-message-size: 65536
+    sessionTimeoutMs: 120000
+    heartbeatIntervalMs: 30000
+
+  shutdown:
+    gracefulWaitSeconds: 30
+    drainPeriodSeconds: 10

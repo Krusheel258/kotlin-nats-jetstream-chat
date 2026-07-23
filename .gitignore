@@ -1,0 +1,59 @@
+# Gradle / build output
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+# IDE
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+out/
+.classpath
+.project
+.settings/
+.factorypath
+bin/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/
+*.log
+*.log.*.gz
+
+# Runtime data / local volumes
+data/
+certs/
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+
+# Kotlin
+*.kotlin_module
+.kotlin/
+
+# Python virtualenv (used by soak-test tooling)
+.venv/
+venv/
+__pycache__/
+
+# Benchmark output — commit only the curated results files.
+bench/results/*.txt
+!bench/results/sample.txt
+!bench/results/latest.txt
+!bench/results/soak.txt
+
+# Soak-test scratch output.
+scripts/soak-output/

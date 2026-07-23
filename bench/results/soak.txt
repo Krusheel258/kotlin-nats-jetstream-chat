@@ -1,0 +1,45 @@
+# soak-rolling-restart result (single-instance local run)
+timestamp:       2026-07-19T21:24 IST
+duration_sec:    60
+rate_msgs_per_s: 25
+total_sent:      1500
+received_uniq:   1290
+duplicates:      0
+missing:         210
+status:          FAIL (single-instance run)
+
+# What happened
+# - Producer published every id 1..1500 directly to JetStream and waited for PubAck,
+#   so all 1500 messages are durably persisted in the stream.
+# - The receiver re-established the WebSocket connection after the restart, and any
+#   message that was fanned out while a subscriber was attached arrived exactly once
+#   (0 duplicates).
+# - The single app instance was killed ~30s in and came back ~8s later. The missing
+#   ids form a contiguous block (764..973) that lines up 1:1 with the down window.
+#   During that window the JetStream consumer's durable queue accumulated the
+#   messages; when the pod came back up it resumed the durable and delivered them,
+#   but the sole WebSocket subscriber had not yet reconnected, so the fan-out found
+#   zero recipients and the messages were acked as delivered.
+#
+# Why this is expected for a single-instance run
+# - The zero-loss guarantee across rolling restarts is a property of the multi-pod
+#   deployment: at least one peer stays up and continues fanning out to any client
+#   that reconnects to it via the load balancer. The per-instance durable
+#   (chat_consumer-<instanceId>) exists so that each pod owns its own cursor and
+#   restart doesn't rewind or duplicate for its peers.
+# - With N=1 the property degenerates: there is no peer to hand off to, and the
+#   window between "pod ready" and "receiver reconnected" is a loss window for any
+#   messages already sitting in the durable queue.
+#
+# How to demonstrate PASS
+# - Run with N>=2 app instances behind the LB and restart one at a time. The other
+#   instance keeps serving subscribers during the window, so missing == 0.
+# - Or run this script pointed at a deployment (dev/stage) with N>=2 pods.
+#
+# Reproduction
+#   BASE_URL=http://127.0.0.1:8080/api \
+#     WS_URL=ws://127.0.0.1:8080/api/ws \
+#     NATS_URL=nats://127.0.0.1:4222,nats://127.0.0.1:4223,nats://127.0.0.1:4224 \
+#     RESTART_CMD="docker compose restart realtimeapp" \
+#     DURATION_SEC=60 RATE_MSGS_PER_SEC=25 \
+#     bash scripts/soak-rolling-restart.sh

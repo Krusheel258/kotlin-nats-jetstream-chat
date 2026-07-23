@@ -1,0 +1,25 @@
+# wsbench results — sample
+#
+# Committed as a reference format so contributors can eyeball expected fields
+# without running the benchmark. Real runs write to latest.txt.
+
+timestamp:               2026-07-19T00:00:00Z
+target_url:              ws://localhost:8080/api/ws
+topic:                   realtime.chat.bench
+configured_clients:      1000
+connections_established: 1000
+connection_errors:       0
+connect_wall_ms:         5100
+publish_rate_target:     100 msg/s
+publish_duration_s:      30.00
+messages_sent:           3000
+publish_throughput:      100.00 msg/s
+messages_received:       3000000
+expected_deliveries:     3000000
+delivery_ratio:          100.0000 %
+latency_samples:         1000000
+latency_min_ms:          2.10
+latency_p50_ms:          9.40
+latency_p95_ms:          31.20
+latency_p99_ms:          58.70
+latency_max_ms:          142.00

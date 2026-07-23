@@ -1,0 +1,29 @@
+# wsbench results
+timestamp:               2026-07-19T15:42:29.746558Z
+target_url:              ws://127.0.0.1:8081/api/ws
+topic:                   realtime.chat.bench
+configured_clients:      1000
+connections_established: 1000
+connection_errors:       0
+connect_wall_ms:         4001
+publish_rate_target:     10 msg/s
+publish_duration_s:      60.00
+messages_sent:           600
+publish_throughput:      10.00 msg/s
+messages_received:       600000
+expected_deliveries:     600000
+delivery_ratio:          100.0000 %
+latency_samples:         600000
+latency_min_ms:          1.83
+latency_p50_ms:          38.48
+latency_p95_ms:          83.45
+latency_p99_ms:          161.12
+latency_max_ms:          298.53
+
+# Notes
+# - Executed on a single MacBook (Apple silicon) with the full stack co-located:
+#     app JVM + 3-node NATS JetStream cluster + Postgres + Redis + bench harness.
+# - `messages_received` counts fan-out deliveries (msgs_sent × established_clients).
+# - Payload is a minimal {seq, ts} JSON blob published via the WS PUBLISH command,
+#   routed end-to-end through JetStream (durable consumer, AckPolicy.All).
+# - See bench/README.md for how to reproduce and sweep the parameter space.

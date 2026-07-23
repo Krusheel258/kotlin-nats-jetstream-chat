@@ -1,0 +1,165 @@
+version: "3.8"
+
+services:
+
+  nats-js-1:
+    image: nats:2.11.4
+    container_name: nats-js-1
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    command:
+      - "--name=nats-js-1"
+      - "--cluster_name=jetstream-cluster"
+      - "--cluster=nats://0.0.0.0:6222"
+      - "--routes=nats://nats-js-2:6222,nats://nats-js-3:6222"
+      - "--jetstream"
+      - "--store_dir=/data/jetstream"
+    volumes:
+      - ./data/js1:/data
+    networks:
+      - realtime-network
+    restart: always
+
+  nats-js-2:
+    image: nats:2.11.4
+    container_name: nats-js-2
+    ports:
+      - "4223:4222"
+      - "8223:8222"
+    command:
+      - "--name=nats-js-2"
+      - "--cluster_name=jetstream-cluster"
+      - "--cluster=nats://0.0.0.0:6222"
+      - "--routes=nats://nats-js-1:6222,nats://nats-js-3:6222"
+      - "--jetstream"
+      - "--store_dir=/data/jetstream"
+    volumes:
+      - ./data/js2:/data
+    networks:
+      - realtime-network
+    restart: always
+
+  nats-js-3:
+    image: nats:2.11.4
+    container_name: nats-js-3
+    ports:
+      - "4224:4222"
+      - "8224:8222"
+    command:
+      - "--name=nats-js-3"
+      - "--cluster_name=jetstream-cluster"
+      - "--cluster=nats://0.0.0.0:6222"
+      - "--routes=nats://nats-js-1:6222,nats://nats-js-2:6222"
+      - "--jetstream"
+      - "--store_dir=/data/jetstream"
+    volumes:
+      - ./data/js3:/data
+    networks:
+      - realtime-network
+    restart: always
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: postgres
+    environment:
+      POSTGRES_DB: ${DB_NAME:?DB_NAME is required}
+      POSTGRES_USER: ${DB_USER:?DB_USER is required}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./data/pg:/var/lib/postgresql/data
+    networks:
+      - realtime-network
+    restart: always
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - ./data/redis:/data
+    networks:
+      - realtime-network
+    restart: always
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  realtimeapp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: realtimeapp
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      SERVER_PORT: 8080
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:?DB_NAME is required}
+      DB_USER: ${DB_USER:?DB_USER is required}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      APP_REDIS_HOST: redis
+      APP_REDIS_PORT: 6379
+      APP_REDIS_USERNAME: ${APP_REDIS_USERNAME:-default}
+      APP_REDIS_PASSWORD: ${APP_REDIS_PASSWORD:-}
+      APP_JWT_SECRET: ${APP_JWT_SECRET:?APP_JWT_SECRET is required}
+      WS_ALLOWED_ORIGINS: ${WS_ALLOWED_ORIGINS:-*}
+      # Comma-separated in-cluster NATS URLs.
+      APP_NATS_URL: nats://nats-js-1:4222,nats://nats-js-2:4222,nats://nats-js-3:4222
+    depends_on:
+      nats-js-1:
+        condition: service_started
+      nats-js-2:
+        condition: service_started
+      nats-js-3:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - realtime-network
+    restart: always
+
+  nats-nui:
+    image: ghcr.io/nats-nui/nui:latest
+    container_name: nats-nui
+    ports:
+      - "31311:31311"
+    volumes:
+      - ./data/nui-db:/db
+    environment:
+      NATS_URL: nats://nats-js-1:4222, nats://nats-js-2:4222, nats://nats-js-3:4222
+      NATS_CONTEXT: jetstream-cluster
+    networks:
+      - realtime-network
+    restart: always
+    depends_on:
+      - nats-js-1
+      - nats-js-2
+      - nats-js-3
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:31311" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+networks:
+  realtime-network:
+    driver: bridge
